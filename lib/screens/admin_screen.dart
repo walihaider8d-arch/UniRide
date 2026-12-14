@@ -1110,7 +1110,9 @@ class _FeedbackTab extends StatelessWidget {
                 Text(
                   feedback.isEmpty
                       ? 'Messages sent from the app will appear here'
-                      : '${feedback.length} ${feedback.length == 1 ? 'message' : 'messages'} from passengers',
+                      : feedback.length == 1
+                          ? '1 message from a passenger'
+                          : '${feedback.length} messages from passengers',
                   style: const TextStyle(
                     color: AppColors.secondaryText,
                     fontSize: 13,
