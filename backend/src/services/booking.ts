@@ -49,6 +49,17 @@ export class BookingService {
       body: `${amount} paid for ${trip.busName} (${trip.busNumber}). Your seat is confirmed. Code ${reservation.confirmationCode}.`,
       data: { type: 'reservation', reservationId: reservation.id },
     });
+    void this.repo
+      .findUserById(reservation.userId)
+      .then((user) => {
+        const passengerName = user?.name.trim() || 'A passenger';
+        this.notifyAdmins({
+          title: 'Payment received',
+          body: `${passengerName} paid ${amount} for ${trip.busName} (${trip.busNumber}). Code ${reservation.confirmationCode}.`,
+          data: { type: 'reservation', reservationId: reservation.id },
+        });
+      })
+      .catch(() => undefined);
   }
 
   private notifyPaymentFailed(payment: Payment, reservation: Reservation, trip: Trip) {
