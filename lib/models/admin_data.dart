@@ -23,7 +23,7 @@ class AdminUser {
   factory AdminUser.fromJson(Map<String, dynamic> json) {
     return AdminUser(
       id: json['id'] as String,
-      name: json['name'] as String? ?? 'Student',
+      name: json['name'] as String? ?? 'Passenger',
       email: json['email'] as String? ?? '',
       role: json['role'] as String? ?? 'student',
       createdAt:

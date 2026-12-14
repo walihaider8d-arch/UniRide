@@ -37,7 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String get _firstName {
     final parts = widget.userName.trim().split(RegExp(r'\s+'));
-    return parts.isEmpty || parts.first.isEmpty ? 'Student' : parts.first;
+    return parts.isEmpty || parts.first.isEmpty ? 'Passenger' : parts.first;
   }
 
   Future<void> _loadTrips({bool showSpinner = false}) async {

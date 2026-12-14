@@ -16,7 +16,7 @@ class AppUser {
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: json['id'] as String,
-      name: json['name'] as String? ?? 'Student',
+      name: json['name'] as String? ?? 'Passenger',
       email: json['email'] as String? ?? '',
       role: json['role'] as String? ?? 'student',
     );

@@ -116,7 +116,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 7),
                   const Text(
-                    'Create a student account to find your bus.',
+                    'Create a passenger account to find your bus.',
                     style: TextStyle(
                       color: AppColors.secondaryText,
                       fontSize: 14,

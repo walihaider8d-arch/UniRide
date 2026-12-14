@@ -105,7 +105,7 @@ class _UniRideAppState extends State<UniRideApp> {
         final userName =
             settings.arguments as String? ??
             _initialUser?.name ??
-            'Student';
+            'Passenger';
         return MaterialPageRoute<void>(
           builder: (_) => HomeScreen(userName: userName),
           settings: settings,
