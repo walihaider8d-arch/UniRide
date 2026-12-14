@@ -278,6 +278,13 @@ export class PostgresRepository implements Repository {
     return result.rows.map(mapUser);
   }
 
+  async listAdminUserIds(): Promise<string[]> {
+    const result = await this.pool.query<{ id: string }>(
+      "SELECT id FROM users WHERE role = 'admin'",
+    );
+    return result.rows.map((row) => row.id);
+  }
+
   async deleteUser(id: string): Promise<boolean> {
     const result = await this.pool.query('DELETE FROM users WHERE id = $1', [id]);
     return (result.rowCount ?? 0) > 0;

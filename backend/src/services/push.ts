@@ -42,6 +42,18 @@ export class PushService {
     await this.toUsers([userId], payload);
   }
 
+  async toAdmins(payload: PushPayload) {
+    try {
+      const adminIds = await this.repo.listAdminUserIds();
+      await this.toUsers(adminIds, payload);
+    } catch (error) {
+      console.error(
+        'Admin push failed:',
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+  }
+
   async toUsers(userIds: string[], payload: PushPayload) {
     const app = this.getApp();
     if (!app || userIds.length === 0) return;

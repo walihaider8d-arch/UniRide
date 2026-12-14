@@ -137,7 +137,7 @@ export function createApp(dependencies: AppDependencies = {}) {
   app.use('/api/trips', tripsRouter(booking));
   app.use('/api/reservations', reservationsRouter(booking, auth));
   app.use('/api/devices', devicesRouter(repository, auth));
-  app.use('/api/feedback', feedbackRouter(repository, auth));
+  app.use('/api/feedback', feedbackRouter(repository, auth, push));
   app.use('/api/payments/return', paymentReturnRouter());
   app.use('/api/payments', paymentsRouter(booking, gateway, auth));
 

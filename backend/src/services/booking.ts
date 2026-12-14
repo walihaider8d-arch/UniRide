@@ -20,6 +20,10 @@ export class BookingService {
     void this.options.push?.toUser(userId, payload);
   }
 
+  private notifyAdmins(payload: PushPayload) {
+    void this.options.push?.toAdmins(payload);
+  }
+
   private async reapExpired(now = new Date()) {
     const expired = await this.repo.expirePendingReservations(now);
     if (expired.length === 0) return;
@@ -106,6 +110,13 @@ export class BookingService {
       expiresAt,
     });
     const updatedTrip = await this.repo.getTrip(trip.id);
+    const passenger = await this.repo.findUserById(userId);
+    const passengerName = passenger?.name.trim() || 'A passenger';
+    this.notifyAdmins({
+      title: 'New reservation',
+      body: `${passengerName} reserved ${trip.busName} (${trip.busNumber}) — awaiting payment.`,
+      data: { type: 'reservation', reservationId: reservation.id },
+    });
     return { ...reservation, trip: updatedTrip ?? trip };
   }
 
