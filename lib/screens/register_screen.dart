@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../data/mock_user_data.dart';
+import '../services/api_client.dart';
+import '../services/push_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_field.dart';
 import '../widgets/brand_mark.dart';
@@ -20,6 +23,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirmController = TextEditingController();
   bool _hidePassword = true;
   bool _hideConfirm = true;
+  bool _submitting = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -30,29 +35,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _register() {
+  Future<void> _register() async {
+    if (_submitting) return;
     if (!_formKey.currentState!.validate()) return;
-    final email = _emailController.text.trim();
-    final registered = MockUserData.register(
-      name: _nameController.text,
-      email: email,
-      password: _passwordController.text,
-    );
-    if (!registered) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('An account with this email exists.')),
-        );
-      return;
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      final session = await ApiClient.instance.register(
+        name: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      unawaited(PushService.instance.syncToken());
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        '/home',
+        (_) => false,
+        arguments: session.user.name,
+      );
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not create your account. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
-
-    Navigator.of(context)
-        .pushNamedAndRemoveUntil('/login', (_) => false, arguments: email);
   }
 
   String? _validateName(String? value) {
     if (value == null || value.trim().isEmpty) return 'Enter your name';
+    if (value.trim().length < 2) return 'Enter at least 2 characters';
     return null;
   }
 
@@ -67,7 +83,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   String? _validatePassword(String? value) {
     if (value == null || value.isEmpty) return 'Create a password';
-    if (value.length < 6) return 'Use at least 6 characters';
+    if (value.length < 8) return 'Use at least 8 characters';
     return null;
   }
 
@@ -132,7 +148,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: 15),
                         AuthField(
                           label: 'Password',
-                          hint: 'At least 6 characters',
+                          hint: 'At least 8 characters',
                           controller: _passwordController,
                           icon: Icons.lock_outline_rounded,
                           obscureText: _hidePassword,
@@ -176,13 +192,47 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ),
                         ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 15),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(13),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF1F0),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: const Color(0xFFF3C6C1),
+                              ),
+                            ),
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(
+                                color: Color(0xFF8A352F),
+                                fontSize: 12,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 23),
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton.icon(
-                            onPressed: _register,
-                            icon: const Icon(Icons.person_add_alt_1_rounded),
-                            label: const Text('Create account'),
+                            onPressed: _submitting ? null : _register,
+                            icon: _submitting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.person_add_alt_1_rounded),
+                            label: Text(
+                              _submitting
+                                  ? 'Creating account…'
+                                  : 'Create account',
+                            ),
                           ),
                         ),
                       ],
@@ -191,7 +241,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 16),
                   Center(
                     child: TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: _submitting
+                          ? null
+                          : () => Navigator.of(context).pop(),
                       child: const Text('Already have an account? Sign in'),
                     ),
                   ),

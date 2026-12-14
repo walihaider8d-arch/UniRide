@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../data/mock_bus_data.dart';
-import '../models/bus_reservation.dart';
 import '../models/bus_trip.dart';
+import '../services/api_client.dart';
+import '../services/push_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_mark.dart';
 import 'bus_details_screen.dart';
@@ -18,17 +18,64 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final List<BusTrip> _trips = List<BusTrip>.of(MockBusData.trips);
-  final List<BusReservation> _reservations = [];
+  List<BusTrip> _trips = const [];
+  List<String> _boardingStops = const [];
+  List<String> _universities = const [];
+  bool _loading = true;
+  String? _error;
   String _selectedBoardingStop = '';
   String _selectedUniversity = '';
   String _selectedFilter = 'All';
 
   static const _filters = ['All', 'AC', 'Non-AC', 'Under Rs 100'];
 
+  @override
+  void initState() {
+    super.initState();
+    _loadTrips();
+  }
+
   String get _firstName {
     final parts = widget.userName.trim().split(RegExp(r'\s+'));
     return parts.isEmpty || parts.first.isEmpty ? 'Student' : parts.first;
+  }
+
+  Future<void> _loadTrips({bool showSpinner = false}) async {
+    if (showSpinner) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final catalog = await ApiClient.instance.fetchTrips();
+      if (!mounted) return;
+      setState(() {
+        _trips = catalog.trips;
+        _boardingStops = catalog.boardingStops;
+        _universities = catalog.universities;
+        if (!_boardingStops.contains(_selectedBoardingStop)) {
+          _selectedBoardingStop = '';
+        }
+        if (!_universities.contains(_selectedUniversity)) {
+          _selectedUniversity = '';
+        }
+        _loading = false;
+        _error = null;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Could not load bus routes. Pull down to try again.';
+        _loading = false;
+      });
+    }
   }
 
   List<BusTrip> get _visibleTrips {
@@ -113,42 +160,23 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
-    if (!mounted || didReserve != true) return;
-
-    final index = _trips.indexWhere((item) => item.id == trip.id);
-    if (index < 0 || _trips[index].availableSeats == 0) return;
-
-    final updatedTrip = _trips[index].copyWith(
-      availableSeats: _trips[index].availableSeats - 1,
-    );
-    final confirmationCode =
-        'UR-${(_reservations.length + 1).toString().padLeft(4, '0')}';
-
-    setState(() {
-      _trips[index] = updatedTrip;
-      _reservations.insert(
-        0,
-        BusReservation(
-          confirmationCode: confirmationCode,
-          trip: updatedTrip,
-          boardingStop: boardingStop,
-          destinationUniversity: university,
-        ),
-      );
-    });
+    if (!mounted) return;
+    if (didReserve == true || didReserve == false) {
+      await _loadTrips();
+    }
   }
 
   Future<void> _openReservations() async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => ReservationsScreen(
-          reservations: List<BusReservation>.of(_reservations),
-        ),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const ReservationsScreen()),
     );
+    if (mounted) await _loadTrips();
   }
 
-  void _signOut() {
+  Future<void> _signOut() async {
+    await PushService.instance.unregister();
+    await ApiClient.instance.logout();
+    if (!mounted) return;
     Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
   }
 
@@ -158,187 +186,202 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 17, 20, 28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const BrandMark(compact: true),
-                      const Spacer(),
-                      OutlinedButton.icon(
-                        onPressed: _openReservations,
-                        icon: Container(
-                          width: 23,
-                          height: 23,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: AppColors.white,
-                            shape: BoxShape.circle,
+        child: RefreshIndicator(
+          onRefresh: () => _loadTrips(),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 17, 20, 28),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const BrandMark(compact: true),
+                        const Spacer(),
+                        OutlinedButton.icon(
+                          onPressed: _openReservations,
+                          icon: Container(
+                            width: 23,
+                            height: 23,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: AppColors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Text(
+                              'R',
+                              style: TextStyle(
+                                color: AppColors.tealDark,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
                           ),
-                          child: const Text(
-                            'R',
-                            style: TextStyle(
-                              color: AppColors.tealDark,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
+                          label: const Text('Reservations'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.tealDark,
+                            backgroundColor: AppColors.mint,
+                            side: const BorderSide(color: AppColors.border),
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 9),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
-                        label: const Text('Reservations'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.tealDark,
-                          backgroundColor: AppColors.mint,
-                          side: const BorderSide(color: AppColors.border),
-                          minimumSize: const Size(0, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 9),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(13),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          tooltip: 'Sign out',
+                          onPressed: _signOut,
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.white,
+                            side: const BorderSide(color: AppColors.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
                           ),
-                          textStyle: const TextStyle(
-                            fontSize: 10,
+                          icon: const Icon(
+                            Icons.logout_rounded,
+                            color: AppColors.secondaryText,
+                            size: 19,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 28),
+                    Text(
+                      'Hello, $_firstName 👋',
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(fontSize: 28),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Find a bus from your stop to your university.',
+                      style: TextStyle(
+                        color: AppColors.secondaryText,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    _RouteSearchPanel(
+                      boardingStops: _boardingStops,
+                      universities: _universities,
+                      selectedBoardingStop: _selectedBoardingStop,
+                      selectedUniversity: _selectedUniversity,
+                      onBoardingStopChanged: (value) =>
+                          setState(() => _selectedBoardingStop = value),
+                      onUniversityChanged: (value) =>
+                          setState(() => _selectedUniversity = value),
+                    ),
+                    const SizedBox(height: 16),
+                    const _InfoBanner(),
+                    const SizedBox(height: 26),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Buses for your trip',
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(fontSize: 19),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Compare departure, fare and available seats',
+                                style: TextStyle(
+                                  color: AppColors.secondaryText,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          '${trips.length} buses',
+                          style: const TextStyle(
+                            color: AppColors.tealDark,
+                            fontSize: 11,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      IconButton(
-                        tooltip: 'Sign out',
-                        onPressed: _signOut,
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppColors.white,
-                          side: const BorderSide(color: AppColors.border),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                        ),
-                        icon: const Icon(
-                          Icons.logout_rounded,
-                          color: AppColors.secondaryText,
-                          size: 19,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 28),
-                  Text(
-                    'Hello, $_firstName 👋',
-                    style: Theme.of(context).textTheme.headlineMedium
-                        ?.copyWith(fontSize: 28),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Find a bus from your stop to your university.',
-                    style: TextStyle(
-                      color: AppColors.secondaryText,
-                      fontSize: 13,
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  _RouteSearchPanel(
-                    boardingStops: MockBusData.boardingStops,
-                    universities: MockBusData.universities,
-                    selectedBoardingStop: _selectedBoardingStop,
-                    selectedUniversity: _selectedUniversity,
-                    onBoardingStopChanged: (value) =>
-                        setState(() => _selectedBoardingStop = value),
-                    onUniversityChanged: (value) =>
-                        setState(() => _selectedUniversity = value),
-                  ),
-                  const SizedBox(height: 16),
-                  const _AlphaBanner(),
-                  const SizedBox(height: 26),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Buses for your trip',
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(fontSize: 19),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Compare departure, fare and available seats',
-                              style: TextStyle(
-                                color: AppColors.secondaryText,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        '${trips.length} buses',
-                        style: const TextStyle(
-                          color: AppColors.tealDark,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 13),
-                  SizedBox(
-                    height: 38,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _filters.length,
+                    const SizedBox(height: 13),
+                    SizedBox(
+                      height: 38,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _filters.length,
                         separatorBuilder: (context, index) =>
-                          const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final filter = _filters[index];
-                        final selected = filter == _selectedFilter;
-                        return ChoiceChip(
-                          label: Text(filter),
-                          selected: selected,
-                          onSelected: (_) =>
-                              setState(() => _selectedFilter = filter),
-                          showCheckmark: false,
-                          labelStyle: TextStyle(
-                            color: selected
-                                ? AppColors.white
-                                : AppColors.secondaryText,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          backgroundColor: AppColors.white,
-                          selectedColor: AppColors.teal,
-                          side: BorderSide(
-                            color: selected ? AppColors.teal : AppColors.border,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(22),
+                            const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final filter = _filters[index];
+                          final selected = filter == _selectedFilter;
+                          return ChoiceChip(
+                            label: Text(filter),
+                            selected: selected,
+                            onSelected: (_) =>
+                                setState(() => _selectedFilter = filter),
+                            showCheckmark: false,
+                            labelStyle: TextStyle(
+                              color: selected
+                                  ? AppColors.white
+                                  : AppColors.secondaryText,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            backgroundColor: AppColors.white,
+                            selectedColor: AppColors.teal,
+                            side: BorderSide(
+                              color: selected
+                                  ? AppColors.teal
+                                  : AppColors.border,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_loading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 44),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_error != null)
+                      _LoadError(message: _error!, onRetry: () {
+                        _loadTrips(showSpinner: true);
+                      })
+                    else if (trips.isEmpty)
+                      const _EmptyResults()
+                    else
+                      ...trips.map((trip) {
+                        final boardingStop = _boardingStopFor(trip);
+                        final university = _universityFor(trip, boardingStop);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 13),
+                          child: _BusTripCard(
+                            trip: trip,
+                            boardingStop: boardingStop,
+                            destinationUniversity: university,
+                            onTap: () => _showTripDetails(trip),
                           ),
                         );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (trips.isEmpty)
-                    const _EmptyResults()
-                  else
-                    ...trips.map((trip) {
-                      final boardingStop = _boardingStopFor(trip);
-                      final university = _universityFor(trip, boardingStop);
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 13),
-                        child: _BusTripCard(
-                          trip: trip,
-                          boardingStop: boardingStop,
-                          destinationUniversity: university,
-                          onTap: () => _showTripDetails(trip),
-                        ),
-                      );
-                    }),
-                ],
+                      }),
+                  ],
+                ),
               ),
             ),
           ),
@@ -454,8 +497,8 @@ class _RouteSearchPanel extends StatelessWidget {
   }
 }
 
-class _AlphaBanner extends StatelessWidget {
-  const _AlphaBanner();
+class _InfoBanner extends StatelessWidget {
+  const _InfoBanner();
 
   @override
   Widget build(BuildContext context) {
@@ -494,7 +537,7 @@ class _AlphaBanner extends StatelessWidget {
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Sample stops, schedules and seat availability',
+                  'Live schedules and seat availability. Reserve and pay to confirm.',
                   style: TextStyle(color: Color(0xDFFFFFFF), fontSize: 10),
                 ),
               ],
@@ -791,6 +834,45 @@ class _EmptyResults extends StatelessWidget {
             'Try another boarding stop, university or filter.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 30),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.cloud_off_rounded,
+            color: AppColors.secondaryText,
+            size: 40,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.secondaryText,
+              fontSize: 12,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Try again'),
           ),
         ],
       ),

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../models/bus_reservation.dart';
 import '../models/bus_trip.dart';
+import '../services/api_client.dart';
 import '../theme/app_theme.dart';
+import 'checkout_screen.dart';
 
-class BusDetailsScreen extends StatelessWidget {
+class BusDetailsScreen extends StatefulWidget {
   const BusDetailsScreen({
     super.key,
     required this.trip,
@@ -15,40 +18,59 @@ class BusDetailsScreen extends StatelessWidget {
   final String boardingStop;
   final String destinationUniversity;
 
-  Future<void> _reserve(BuildContext context) async {
-    if (trip.availableSeats == 0) return;
+  @override
+  State<BusDetailsScreen> createState() => _BusDetailsScreenState();
+}
 
-    final didConfirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(
-          Icons.check_circle_outline_rounded,
-          color: AppColors.teal,
-          size: 39,
-        ),
-        title: const Text('Reservation confirmed'),
-        content: Text(
-          'Your demo seat on ${trip.busName} is reserved from '
-          '$boardingStop to $destinationUniversity. '
-          'This is sample data; no real bus seat has been booked.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Done'),
-          ),
-        ],
-      ),
-    );
+class _BusDetailsScreenState extends State<BusDetailsScreen> {
+  bool _busy = false;
+  String? _error;
 
-    if (!context.mounted || didConfirm != true) return;
-    Navigator.of(context).pop(true);
+  Future<void> _reserve() async {
+    final trip = widget.trip;
+    if (_busy || trip.availableSeats == 0) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final BusReservation reservation = await ApiClient.instance
+          .createReservation(
+            tripId: trip.id,
+            boardingStop: widget.boardingStop,
+            destinationUniversity: widget.destinationUniversity,
+          );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final paid = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
+          builder: (_) => CheckoutScreen(reservation: reservation, trip: trip),
+        ),
+      );
+      if (!mounted) return;
+      if (paid == true) {
+        Navigator.of(context).pop(true);
+      }
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = error.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'Could not reserve this seat. Please try again.';
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final pickup = trip.stopAt(boardingStop)!;
-    final destination = trip.stopAt(destinationUniversity)!;
+    final trip = widget.trip;
+    final pickup = trip.stopAt(widget.boardingStop)!;
+    final destination = trip.stopAt(widget.destinationUniversity)!;
     final availability = trip.totalSeats == 0
         ? 0.0
         : (trip.availableSeats / trip.totalSeats).clamp(0.0, 1.0).toDouble();
@@ -164,7 +186,7 @@ class BusDetailsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          '${trip.availableSeats} of ${trip.totalSeats} seats are available in this sample.',
+                          '${trip.availableSeats} of ${trip.totalSeats} seats are available on this bus.',
                           style: const TextStyle(
                             color: AppColors.secondaryText,
                             fontSize: 11,
@@ -192,7 +214,8 @@ class BusDetailsScreen extends StatelessWidget {
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Alpha demo: routes, times, fares and seats are mock data.',
+                            'Reserving holds your seat for 10 minutes while you pay online. '
+                            'The seat is confirmed once the payment succeeds.',
                             style: TextStyle(
                               color: AppColors.tealDark,
                               fontSize: 10,
@@ -203,6 +226,26 @@ class BusDetailsScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF1F0),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: const Color(0xFFF3C6C1)),
+                      ),
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(
+                          color: Color(0xFF8A352F),
+                          fontSize: 12,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -243,12 +286,18 @@ class BusDetailsScreen extends StatelessWidget {
               const SizedBox(width: 17),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: trip.availableSeats > 0
-                      ? () => _reserve(context)
-                      : null,
-                  icon: const Icon(Icons.event_seat_rounded, size: 18),
+                  onPressed: trip.availableSeats > 0 && !_busy ? _reserve : null,
+                  icon: _busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.event_seat_rounded, size: 18),
                   label: Text(
-                    trip.availableSeats > 0 ? 'Reserve a seat' : 'Bus is full',
+                    trip.availableSeats > 0
+                        ? (_busy ? 'Reserving…' : 'Reserve a seat')
+                        : 'Bus is full',
                   ),
                 ),
               ),

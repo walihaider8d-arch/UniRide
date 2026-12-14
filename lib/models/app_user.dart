@@ -1,11 +1,38 @@
 class AppUser {
   const AppUser({
+    required this.id,
     required this.name,
     required this.email,
-    required this.password,
+    required this.role,
   });
 
+  final String id;
   final String name;
   final String email;
-  final String password;
+  final String role;
+
+  bool get isAdmin => role == 'admin';
+
+  factory AppUser.fromJson(Map<String, dynamic> json) {
+    return AppUser(
+      id: json['id'] as String,
+      name: json['name'] as String? ?? 'Student',
+      email: json['email'] as String? ?? '',
+      role: json['role'] as String? ?? 'student',
+    );
+  }
+}
+
+class AuthSession {
+  const AuthSession({required this.user, required this.token});
+
+  final AppUser user;
+  final String token;
+
+  factory AuthSession.fromJson(Map<String, dynamic> json) {
+    return AuthSession(
+      user: AppUser.fromJson(json['user'] as Map<String, dynamic>),
+      token: json['token'] as String,
+    );
+  }
 }

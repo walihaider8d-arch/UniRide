@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../data/mock_user_data.dart';
+import '../services/api_client.dart';
+import '../services/push_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_field.dart';
 import '../widgets/brand_mark.dart';
@@ -19,6 +22,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _hidePassword = true;
+  bool _submitting = false;
+  String? _error;
 
   @override
   void initState() {
@@ -33,24 +38,34 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _signIn() {
+  Future<void> _signIn() async {
+    if (_submitting) return;
     if (!_formKey.currentState!.validate()) return;
-
-    final user = MockUserData.signIn(
-      email: _emailController.text,
-      password: _passwordController.text,
-    );
-    if (user == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Email or password is incorrect.')),
-        );
-      return;
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      final session = await ApiClient.instance.login(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      unawaited(PushService.instance.syncToken());
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        session.user.isAdmin ? '/admin' : '/home',
+        (_) => false,
+        arguments: session.user.name,
+      );
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not sign in. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
-
-    Navigator.of(context)
-        .pushNamedAndRemoveUntil('/home', (_) => false, arguments: user.name);
   }
 
   String? _validateEmail(String? value) {
@@ -64,7 +79,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   String? _validatePassword(String? value) {
     if (value == null || value.isEmpty) return 'Enter your password';
-    if (value.length < 6) return 'Use at least 6 characters';
     return null;
   }
 
@@ -82,8 +96,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   const Center(child: BrandMark()),
                   const SizedBox(height: 48),
-                  
-                  const SizedBox(height: 22),
                   Text(
                     'Welcome back',
                     style: Theme.of(context).textTheme.headlineMedium
@@ -136,43 +148,66 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 24),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _submitting
+                                ? null
+                                : () =>
+                                    Navigator.of(context).pushNamed('/forgot'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.tealDark,
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text(
+                              'Forgot password?',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(13),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF1F0),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: const Color(0xFFF3C6C1),
+                              ),
+                            ),
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(
+                                color: Color(0xFF8A352F),
+                                fontSize: 12,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 18),
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton.icon(
-                            onPressed: _signIn,
-                            icon: const Icon(Icons.login_rounded, size: 19),
-                            label: const Text('Sign in'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 17),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          size: 18,
-                          color: AppColors.teal,
-                        ),
-                        SizedBox(width: 9),
-                        Expanded(
-                          child: Text(
-                            'Demo login: student@uniride.edu / student123. You can also register a mock account.',
-                            style: TextStyle(
-                              color: AppColors.secondaryText,
-                              fontSize: 11,
-                              height: 1.45,
+                            onPressed: _submitting ? null : _signIn,
+                            icon: _submitting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.login_rounded, size: 19),
+                            label: Text(
+                              _submitting ? 'Signing in…' : 'Sign in',
                             ),
                           ),
                         ),
@@ -190,8 +225,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: TextStyle(color: AppColors.secondaryText),
                         ),
                         TextButton(
-                          onPressed: () =>
-                              Navigator.of(context).pushNamed('/register'),
+                          onPressed: _submitting
+                              ? null
+                              : () =>
+                                  Navigator.of(context).pushNamed('/register'),
                           style: TextButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             minimumSize: Size.zero,

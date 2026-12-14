@@ -10,6 +10,24 @@ class RouteStop {
   final String time;
   final int minutesFromStart;
   final bool isUniversity;
+
+  factory RouteStop.fromJson(Map<String, dynamic> json) {
+    return RouteStop(
+      name: json['name'] as String? ?? '',
+      time: json['time'] as String? ?? '',
+      minutesFromStart: (json['minutesFromStart'] as num?)?.toInt() ?? 0,
+      isUniversity: json['isUniversity'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'time': time,
+      'minutesFromStart': minutesFromStart,
+      'isUniversity': isUniversity,
+    };
+  }
 }
 
 class BusTrip {
@@ -34,6 +52,23 @@ class BusTrip {
   final int totalSeats;
   final double rating;
   final bool isAc;
+
+  factory BusTrip.fromJson(Map<String, dynamic> json) {
+    final stops = json['stops'] as List<dynamic>? ?? const [];
+    return BusTrip(
+      id: json['id'] as String,
+      busName: json['busName'] as String? ?? 'UniRide bus',
+      busNumber: json['busNumber'] as String? ?? '',
+      stops: stops
+          .map((item) => RouteStop.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      fare: (json['fare'] as num?)?.round() ?? 0,
+      availableSeats: (json['availableSeats'] as num?)?.toInt() ?? 0,
+      totalSeats: (json['totalSeats'] as num?)?.toInt() ?? 0,
+      rating: (json['rating'] as num?)?.toDouble() ?? 0,
+      isAc: json['isAc'] as bool? ?? false,
+    );
+  }
 
   RouteStop? stopAt(String name) {
     for (final stop in stops) {
