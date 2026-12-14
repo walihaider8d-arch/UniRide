@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "497394261238",
+    "project_id": "uniride-96fed",
+    "storage_bucket": "uniride-96fed.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:497394261238:android:2408d8f2ff9ef9d428e0d7",
+        "android_client_info": {
+          "package_name": "com.example.unitrans"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAMG68BWp5hQ-V92BZjyHUQY3SQkS_STmA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
