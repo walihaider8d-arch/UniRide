@@ -18,7 +18,7 @@ class AdminUser {
 
   bool get isAdmin => role == 'admin';
 
-  String get roleLabel => isAdmin ? 'Admin' : 'Student';
+  String get roleLabel => isAdmin ? 'Admin' : 'Passenger';
 
   factory AdminUser.fromJson(Map<String, dynamic> json) {
     return AdminUser(

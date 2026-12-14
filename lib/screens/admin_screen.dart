@@ -427,7 +427,7 @@ class _OverviewTab extends StatelessWidget {
               Expanded(
                 child: _MetricCard(
                   icon: Icons.people_alt_rounded,
-                  label: 'Students',
+                  label: 'Passengers',
                   value: '${overview.students}',
                 ),
               ),
@@ -516,7 +516,7 @@ class _TripsTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${trips.length} routes visible to students',
+                  '${trips.length} routes visible to passengers',
                   style: const TextStyle(
                     color: AppColors.secondaryText,
                     fontSize: 13,
@@ -664,7 +664,7 @@ class _ReservationsTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${reservations.length} reservations from every student',
+                  '${reservations.length} reservations from every passenger',
                   style: const TextStyle(
                     color: AppColors.secondaryText,
                     fontSize: 13,
