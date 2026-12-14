@@ -6,6 +6,8 @@ import '../services/push_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_mark.dart';
 import 'bus_details_screen.dart';
+import 'edit_credentials_screen.dart';
+import 'feedback_screen.dart';
 import 'reservations_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -85,8 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return _trips.where((trip) {
       final boarding = boardingStop.isEmpty ? null : trip.stopAt(boardingStop);
       final destination = university.isEmpty ? null : trip.stopAt(university);
-      final matchesBoarding =
-          boardingStop.isEmpty ||
+      final matchesBoarding = boardingStop.isEmpty ||
           (boarding != null &&
               !boarding.isUniversity &&
               trip.stops.any(
@@ -94,8 +95,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     stop.isUniversity &&
                     stop.minutesFromStart > boarding.minutesFromStart,
               ));
-      final matchesUniversity =
-          university.isEmpty ||
+      final matchesUniversity = university.isEmpty ||
           (destination != null &&
               destination.isUniversity &&
               trip.stops.any(
@@ -173,6 +173,18 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) await _loadTrips();
   }
 
+  Future<void> _openCredentials() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const EditCredentialsScreen()),
+    );
+  }
+
+  Future<void> _openFeedback() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const FeedbackScreen()),
+    );
+  }
+
   Future<void> _signOut() async {
     await PushService.instance.unregister();
     await ApiClient.instance.logout();
@@ -238,6 +250,23 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(width: 6),
                         IconButton(
+                          tooltip: 'Edit credentials',
+                          onPressed: _openCredentials,
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.white,
+                            side: const BorderSide(color: AppColors.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.settings_outlined,
+                            color: AppColors.secondaryText,
+                            size: 19,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
                           tooltip: 'Sign out',
                           onPressed: _signOut,
                           style: IconButton.styleFrom(
@@ -258,7 +287,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 28),
                     Text(
                       'Hello, $_firstName 👋',
-                      style: Theme.of(context).textTheme.headlineMedium
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineMedium
                           ?.copyWith(fontSize: 28),
                     ),
                     const SizedBox(height: 6),
@@ -292,7 +323,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Text(
                                 'Buses for your trip',
-                                style: Theme.of(context).textTheme.titleLarge
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
                                     ?.copyWith(fontSize: 19),
                               ),
                               const SizedBox(height: 4),
@@ -343,9 +376,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             backgroundColor: AppColors.white,
                             selectedColor: AppColors.teal,
                             side: BorderSide(
-                              color: selected
-                                  ? AppColors.teal
-                                  : AppColors.border,
+                              color:
+                                  selected ? AppColors.teal : AppColors.border,
                             ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(22),
@@ -361,9 +393,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Center(child: CircularProgressIndicator()),
                       )
                     else if (_error != null)
-                      _LoadError(message: _error!, onRetry: () {
-                        _loadTrips(showSpinner: true);
-                      })
+                      _LoadError(
+                          message: _error!,
+                          onRetry: () {
+                            _loadTrips(showSpinner: true);
+                          })
                     else if (trips.isEmpty)
                       const _EmptyResults()
                     else
@@ -380,6 +414,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         );
                       }),
+                    const SizedBox(height: 10),
+                    _ComplaintCard(onTap: _openFeedback),
                   ],
                 ),
               ),
@@ -649,9 +685,8 @@ class _BusTripCard extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: trip.isAc
-                          ? const Color(0xFFF2EFFA)
-                          : AppColors.mint,
+                      color:
+                          trip.isAc ? const Color(0xFFF2EFFA) : AppColors.mint,
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Text(
@@ -875,6 +910,78 @@ class _LoadError extends StatelessWidget {
             label: const Text('Try again'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ComplaintCard extends StatelessWidget {
+  const _ComplaintCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.mint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.campaign_outlined,
+                  color: AppColors.tealDark,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Complaint & feedback',
+                      style: TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Report a problem or share a suggestion with the admin',
+                      style: TextStyle(
+                        color: AppColors.secondaryText,
+                        fontSize: 11,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.secondaryText,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

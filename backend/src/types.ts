@@ -116,6 +116,18 @@ export interface AdminPayment extends Payment {
   reservationStatus: Reservation['status'];
 }
 
+export interface Feedback {
+  id: string;
+  userId: string;
+  message: string;
+  createdAt: Date;
+}
+
+export interface AdminFeedback extends Feedback {
+  userName: string;
+  userEmail: string;
+}
+
 export interface SettlementResult {
   payment: Payment;
   reservation: Reservation;

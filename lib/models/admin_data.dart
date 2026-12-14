@@ -28,7 +28,7 @@ class AdminUser {
       role: json['role'] as String? ?? 'student',
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '')?.toLocal() ??
-          DateTime.now(),
+              DateTime.now(),
     );
   }
 }
@@ -146,7 +146,35 @@ class AdminPayment {
       reservationStatus: json['reservationStatus'] as String? ?? '',
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '')?.toLocal() ??
-          DateTime.now(),
+              DateTime.now(),
+    );
+  }
+}
+
+class AdminFeedback {
+  const AdminFeedback({
+    required this.id,
+    required this.userName,
+    required this.userEmail,
+    required this.message,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String userName;
+  final String userEmail;
+  final String message;
+  final DateTime createdAt;
+
+  factory AdminFeedback.fromJson(Map<String, dynamic> json) {
+    return AdminFeedback(
+      id: json['id'] as String,
+      userName: json['userName'] as String? ?? 'Unknown passenger',
+      userEmail: json['userEmail'] as String? ?? '',
+      message: json['message'] as String? ?? '',
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '')?.toLocal() ??
+              DateTime.now(),
     );
   }
 }

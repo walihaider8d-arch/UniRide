@@ -1,8 +1,10 @@
 import type {
+  AdminFeedback,
   AdminPayment,
   AdminReservation,
   NewTrip,
   PasswordResetRecord,
+  Feedback as UserFeedback,
   Payment,
   PaymentWithReservation,
   Reservation,
@@ -80,6 +82,9 @@ export interface Repository {
     payload: Record<string, unknown>,
   ): Promise<{ inserted: boolean; processed: boolean }>;
   markWebhookProcessed(eventId: string): Promise<void>;
+
+  addFeedback(userId: string, message: string): Promise<UserFeedback>;
+  listAllFeedback(): Promise<AdminFeedback[]>;
 
   close(): Promise<void>;
 }

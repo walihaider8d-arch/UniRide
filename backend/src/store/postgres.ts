@@ -2,8 +2,10 @@ import { randomInt } from 'node:crypto';
 import pg from 'pg';
 import { AppError, PaymentVerificationError } from '../errors.js';
 import type {
+  AdminFeedback,
   AdminPayment,
   AdminReservation,
+  Feedback,
   GatewayPaymentStatus,
   NewTrip,
   PasswordResetRecord,
@@ -89,6 +91,15 @@ interface PaymentRow {
   reservation_status?: ReservationStatus;
 }
 
+interface FeedbackRow {
+  id: string;
+  user_id: string;
+  message: string;
+  created_at: Date | string;
+  user_name?: string;
+  user_email?: string;
+}
+
 interface TrackerRow extends PaymentRow {
   r_trip_id: string;
   boarding_stop: string;
@@ -166,6 +177,15 @@ function mapPayment(row: PaymentRow): Payment {
     rawPayload: row.raw_payload,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
+  };
+}
+
+function mapFeedback(row: FeedbackRow): Feedback {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    message: row.message,
+    createdAt: new Date(row.created_at),
   };
 }
 
@@ -821,6 +841,28 @@ export class PostgresRepository implements Repository {
     await this.pool.query('UPDATE webhook_events SET processed = true WHERE event_id = $1', [
       eventId,
     ]);
+  }
+
+  async addFeedback(userId: string, message: string): Promise<Feedback> {
+    const result = await this.pool.query<FeedbackRow>(
+      `INSERT INTO feedback (user_id, message) VALUES ($1, $2) RETURNING *`,
+      [userId, message],
+    );
+    return mapFeedback(result.rows[0]);
+  }
+
+  async listAllFeedback(): Promise<AdminFeedback[]> {
+    const result = await this.pool.query<FeedbackRow>(
+      `SELECT f.*, u.name AS user_name, u.email AS user_email
+       FROM feedback f
+       JOIN users u ON u.id = f.user_id
+       ORDER BY f.created_at DESC`,
+    );
+    return result.rows.map((row) => ({
+      ...mapFeedback(row),
+      userName: row.user_name ?? '',
+      userEmail: row.user_email ?? '',
+    }));
   }
 
   async close(): Promise<void> {

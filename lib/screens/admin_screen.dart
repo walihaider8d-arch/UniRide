@@ -21,6 +21,7 @@ class _AdminScreenState extends State<AdminScreen>
   List<AdminUser> _users = const [];
   List<AdminReservation> _reservations = const [];
   List<AdminPayment> _payments = const [];
+  List<AdminFeedback> _feedbacks = const [];
   AdminOverview? _overview;
   bool _loading = true;
   bool _refreshing = false;
@@ -29,7 +30,7 @@ class _AdminScreenState extends State<AdminScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
     _load();
   }
 
@@ -55,6 +56,7 @@ class _AdminScreenState extends State<AdminScreen>
         ApiClient.instance.fetchAdminReservations(),
         ApiClient.instance.fetchAdminPayments(),
         ApiClient.instance.fetchAdminUsers(),
+        ApiClient.instance.fetchAdminFeedback(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -63,6 +65,7 @@ class _AdminScreenState extends State<AdminScreen>
         _reservations = results[2] as List<AdminReservation>;
         _payments = results[3] as List<AdminPayment>;
         _users = results[4] as List<AdminUser>;
+        _feedbacks = results[5] as List<AdminFeedback>;
         _loading = false;
         _error = null;
       });
@@ -270,7 +273,9 @@ class _AdminScreenState extends State<AdminScreen>
                   const SizedBox(height: 26),
                   Text(
                     'Hello, $_firstName 👋',
-                    style: Theme.of(context).textTheme.headlineMedium
+                    style: Theme.of(context)
+                        .textTheme
+                        .headlineMedium
                         ?.copyWith(fontSize: 29),
                   ),
                   const SizedBox(height: 7),
@@ -296,47 +301,52 @@ class _AdminScreenState extends State<AdminScreen>
                 Tab(text: 'Reservations'),
                 Tab(text: 'Payments'),
                 Tab(text: 'Users'),
+                Tab(text: 'Feedback'),
               ],
             ),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                  ? _AdminError(
-                      message: _error!,
-                      onRetry: () => _load(),
-                    )
-                  : TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _OverviewTab(
-                          overview: _overview!,
-                          reservations: _reservations,
-                          onRefresh: () => _load(showSpinner: false),
+                      ? _AdminError(
+                          message: _error!,
+                          onRetry: () => _load(),
+                        )
+                      : TabBarView(
+                          controller: _tabController,
+                          children: [
+                            _OverviewTab(
+                              overview: _overview!,
+                              reservations: _reservations,
+                              onRefresh: () => _load(showSpinner: false),
+                            ),
+                            _TripsTab(
+                              trips: _trips,
+                              onAdd: () => _openTripForm(),
+                              onEdit: (trip) => _openTripForm(trip: trip),
+                              onDelete: _deleteTrip,
+                              onRefresh: () => _load(showSpinner: false),
+                            ),
+                            _ReservationsTab(
+                              reservations: _reservations,
+                              onRefresh: () => _load(showSpinner: false),
+                            ),
+                            _PaymentsTab(
+                              payments: _payments,
+                              onRefresh: () => _load(showSpinner: false),
+                            ),
+                            _UsersTab(
+                              users: _users,
+                              currentUserId: ApiClient.instance.currentUser?.id,
+                              onDelete: _deleteUser,
+                              onRefresh: () => _load(showSpinner: false),
+                            ),
+                            _FeedbackTab(
+                              feedback: _feedbacks,
+                              onRefresh: () => _load(showSpinner: false),
+                            ),
+                          ],
                         ),
-                        _TripsTab(
-                          trips: _trips,
-                          onAdd: () => _openTripForm(),
-                          onEdit: (trip) => _openTripForm(trip: trip),
-                          onDelete: _deleteTrip,
-                          onRefresh: () => _load(showSpinner: false),
-                        ),
-                        _ReservationsTab(
-                          reservations: _reservations,
-                          onRefresh: () => _load(showSpinner: false),
-                        ),
-                        _PaymentsTab(
-                          payments: _payments,
-                          onRefresh: () => _load(showSpinner: false),
-                        ),
-                        _UsersTab(
-                          users: _users,
-                          currentUserId: ApiClient.instance.currentUser?.id,
-                          onDelete: _deleteUser,
-                          onRefresh: () => _load(showSpinner: false),
-                        ),
-                      ],
-                    ),
             ),
           ],
         ),
@@ -1068,6 +1078,136 @@ class _UsersTab extends StatelessWidget {
   }
 }
 
+class _FeedbackTab extends StatelessWidget {
+  const _FeedbackTab({required this.feedback, required this.onRefresh});
+
+  final List<AdminFeedback> feedback;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
+        itemCount: feedback.isEmpty ? 2 : feedback.length + 1,
+        separatorBuilder: (context, index) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Feedback',
+                  style: TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  feedback.isEmpty
+                      ? 'Messages sent from the app will appear here'
+                      : '${feedback.length} ${feedback.length == 1 ? 'message' : 'messages'} from passengers',
+                  style: const TextStyle(
+                    color: AppColors.secondaryText,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
+            );
+          }
+          if (feedback.isEmpty) {
+            return const _EmptyState(
+              message: 'No complaints or feedback yet.',
+            );
+          }
+          final item = feedback[index - 1];
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(19),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: AppColors.mint,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        _initials(item.userName),
+                        style: const TextStyle(
+                          color: AppColors.tealDark,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.userName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item.userEmail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.secondaryText,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  item.message,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 13,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _MetaText(
+                  icon: Icons.schedule_rounded,
+                  text: formatDateTime(item.createdAt),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class AdminTripFormScreen extends StatefulWidget {
   const AdminTripFormScreen({super.key, this.trip});
 
@@ -1111,15 +1251,15 @@ class _AdminTripFormScreenState extends State<AdminTripFormScreen> {
             _StopInput(name: '', time: '', minutes: '', isUniversity: true),
           ]
         : trip.stops
-              .map(
-                (stop) => _StopInput(
-                  name: stop.name,
-                  time: stop.time,
-                  minutes: '${stop.minutesFromStart}',
-                  isUniversity: stop.isUniversity,
-                ),
-              )
-              .toList();
+            .map(
+              (stop) => _StopInput(
+                name: stop.name,
+                time: stop.time,
+                minutes: '${stop.minutesFromStart}',
+                isUniversity: stop.isUniversity,
+              ),
+            )
+            .toList();
   }
 
   @override
@@ -1514,9 +1654,9 @@ class _StopInput {
     required String time,
     required String minutes,
     required this.isUniversity,
-  }) : name = TextEditingController(text: name),
-       time = TextEditingController(text: time),
-       minutes = TextEditingController(text: minutes);
+  })  : name = TextEditingController(text: name),
+        time = TextEditingController(text: time),
+        minutes = TextEditingController(text: minutes);
 
   final TextEditingController name;
   final TextEditingController time;
@@ -1767,8 +1907,8 @@ String formatDateTime(DateTime date) {
   final hour = date.hour == 0
       ? 12
       : date.hour > 12
-      ? date.hour - 12
-      : date.hour;
+          ? date.hour - 12
+          : date.hour;
   final minute = date.minute.toString().padLeft(2, '0');
   final suffix = date.hour >= 12 ? 'PM' : 'AM';
   return '${date.day} ${months[date.month - 1]} ${date.year}, $hour:$minute $suffix';

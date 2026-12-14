@@ -20,6 +20,7 @@ import { PushService } from './services/push.js';
 import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
 import { devicesRouter } from './routes/devices.js';
+import { feedbackRouter } from './routes/feedback.js';
 import { paymentsRouter, paymentReturnRouter } from './routes/payments.js';
 import { reservationsRouter } from './routes/reservations.js';
 import { tripsRouter } from './routes/trips.js';
@@ -136,6 +137,7 @@ export function createApp(dependencies: AppDependencies = {}) {
   app.use('/api/trips', tripsRouter(booking));
   app.use('/api/reservations', reservationsRouter(booking, auth));
   app.use('/api/devices', devicesRouter(repository, auth));
+  app.use('/api/feedback', feedbackRouter(repository, auth));
   app.use('/api/payments/return', paymentReturnRouter());
   app.use('/api/payments', paymentsRouter(booking, gateway, auth));
 

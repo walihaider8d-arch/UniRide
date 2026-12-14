@@ -110,6 +110,20 @@ export class AuthService {
     return publicUser(user);
   }
 
+  async changePasswordWithCurrent(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    const user = await this.repo.findUserById(userId);
+    if (!user) throw new AppError(401, 'User account not found', 'USER_NOT_FOUND');
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      // 400 rather than 401 so the app keeps the session and shows the error inline.
+      throw new AppError(400, 'Current password is incorrect', 'INVALID_CURRENT_PASSWORD');
+    }
+    return this.changePassword(userId, newPassword);
+  }
+
   verifyToken(token: string) {
     try {
       const payload = jwt.verify(token, this.jwtSecret, {

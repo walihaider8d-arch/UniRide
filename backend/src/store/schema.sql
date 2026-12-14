@@ -102,6 +102,16 @@ CREATE TABLE IF NOT EXISTS password_resets (
   sent_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Complaints and suggestions submitted from the app, read by admins.
+CREATE TABLE IF NOT EXISTS feedback (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS feedback_created_idx ON feedback (created_at DESC);
+
 -- The API connects directly as the database owner. Supabase's public Data API
 -- must not expose these tables without policies, so deny it by default.
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
@@ -112,6 +122,7 @@ ALTER TABLE payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE webhook_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE device_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE password_resets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE feedback ENABLE ROW LEVEL SECURITY;
 
 -- Seed the five demo routes (mirrors the original mock data).
 INSERT INTO trips (bus_number, bus_name, fare, total_seats, available_seats, rating, is_ac)

@@ -148,6 +148,20 @@ export function adminRouter(repo: Repository, auth: AuthService) {
     });
   });
 
+  router.get('/feedback', async (_req, res) => {
+    const feedback = await repo.listAllFeedback();
+    res.json({
+      feedback: feedback.map((item) => ({
+        id: item.id,
+        userId: item.userId,
+        message: item.message,
+        createdAt: item.createdAt.toISOString(),
+        userName: item.userName,
+        userEmail: item.userEmail,
+      })),
+    });
+  });
+
   router.get('/payments', async (_req, res) => {
     const payments = await repo.listAllPayments();
     res.json({ payments: payments.map(adminPayment) });

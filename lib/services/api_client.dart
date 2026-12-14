@@ -173,6 +173,35 @@ class ApiClient {
     );
   }
 
+  Future<void> changePasswordWithCurrent({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _request(
+      'POST',
+      '/api/auth/change-password',
+      auth: true,
+      body: {'currentPassword': currentPassword, 'newPassword': newPassword},
+    );
+  }
+
+  Future<void> submitFeedback(String message) async {
+    await _request(
+      'POST',
+      '/api/feedback',
+      auth: true,
+      body: {'message': message.trim()},
+    );
+  }
+
+  Future<List<AdminFeedback>> fetchAdminFeedback() async {
+    final json = await _request('GET', '/api/admin/feedback', auth: true);
+    final feedback = json['feedback'] as List<dynamic>? ?? const [];
+    return feedback
+        .map((item) => AdminFeedback.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
   Future<TripsCatalog> fetchTrips() async {
     final json = await _request('GET', '/api/trips', auth: false);
     final trips = json['trips'] as List<dynamic>? ?? const [];
@@ -392,9 +421,8 @@ class ApiClient {
     try {
       final request = http.Request(method, uri)..headers.addAll(headers);
       if (body != null) request.body = jsonEncode(body);
-      final streamed = await _http
-          .send(request)
-          .timeout(const Duration(seconds: 20));
+      final streamed =
+          await _http.send(request).timeout(const Duration(seconds: 20));
       response = await http.Response.fromStream(streamed);
     } on TimeoutException {
       throw ApiException(

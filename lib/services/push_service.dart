@@ -40,7 +40,7 @@ class PushService {
   }
 
   Future<void> _initLocalNotifications() async {
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const android = AndroidInitializationSettings('@drawable/ic_stat_uniride');
     await _local.initialize(const InitializationSettings(android: android));
     await _local
         .resolvePlatformSpecificImplementation<
@@ -65,7 +65,7 @@ class PushService {
             channelDescription: 'Reservation and payment updates',
             importance: Importance.high,
             priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
+            icon: '@drawable/ic_stat_uniride',
           ),
         ),
       );

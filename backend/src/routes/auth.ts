@@ -28,6 +28,11 @@ const changePasswordSchema = z.object({
   newPassword: z.string().min(8).max(72),
 });
 
+const changePasswordWithCurrentSchema = z.object({
+  currentPassword: z.string().min(1).max(72),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters').max(72),
+});
+
 export function authRouter(auth: AuthService) {
   const router = Router();
   const limiter = rateLimit({
@@ -62,6 +67,16 @@ export function authRouter(auth: AuthService) {
   router.post('/password', requireAuth(auth), async (req, res) => {
     const input = changePasswordSchema.parse(req.body);
     res.json({ user: await auth.changePassword(req.user!.userId, input.newPassword) });
+  });
+
+  router.post('/change-password', requireAuth(auth), async (req, res) => {
+    const input = changePasswordWithCurrentSchema.parse(req.body);
+    const user = await auth.changePasswordWithCurrent(
+      req.user!.userId,
+      input.currentPassword,
+      input.newPassword,
+    );
+    res.json({ user });
   });
 
   router.get('/me', requireAuth(auth), async (req, res) => {
