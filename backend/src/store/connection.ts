@@ -16,15 +16,25 @@ export function pgPoolConfig(connectionString: string): PoolConfig {
     : undefined;
 
   // Serverless instances are frozen between requests, so each one keeps its
-  // pooler sessions alive; the Supabase session pooler allows only 15 clients
-  // in total (pool_size), which a default pool of 10 per instance exhausts.
-  return isLocal
-    ? { connectionString: url.toString(), ssl }
-    : {
+  // pooler sessions alive; the Supabase session pooler (port 5432) allows only
+  // 15 clients in total (pool_size), which gets exhausted. Transaction mode
+  // (port 6543) releases the backend client after every transaction instead.
+  const serverless = Boolean(process.env.VERCEL);
+  if (
+    serverless &&
+    url.hostname.endsWith('.pooler.supabase.com') &&
+    (url.port === '' || url.port === '5432')
+  ) {
+    url.port = '6543';
+  }
+
+  return serverless
+    ? {
         connectionString: url.toString(),
         ssl,
         max: 1,
         idleTimeoutMillis: 2000,
         connectionTimeoutMillis: 15000,
-      };
+      }
+    : { connectionString: url.toString(), ssl };
 }
